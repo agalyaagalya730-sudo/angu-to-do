@@ -1,0 +1,257 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>angutodolist</title>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f8f9f4;
+      --card: #ffffff;
+      --text: #2b2b2b;
+      --accent: #6b8e23;   /* Olive green */
+      --accent2: #a3b18a;  /* Sage */
+      --accent3: #ccd5ae;  /* Light olive */
+      --muted: #777;
+      --good: #57d28d;
+      --warn: #ff9f1c;
+      --danger: #ef476f;
+      --shadow: 0 8px 20px rgba(0,0,0,0.08);
+      --radius: 14px;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Nunito', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 28px;
+      color: var(--accent);
+    }
+    header p {
+      margin: 6px 0 0;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 22px;
+      color: var(--accent);
+    }
+
+    /* Form */
+    .task-form {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: 1fr 120px 120px 140px auto;
+      align-items: end;
+    }
+    .task-form input, .task-form select {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 2px solid var(--accent3);
+      background: #f7f7f9;
+      outline: none;
+      font-size: 14px;
+    }
+    .task-form button {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent);
+      color: white; font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Task list */
+    .task-list { display: grid; gap: 10px; margin-top: 12px; }
+    .task {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px; border-radius: 12px; background: var(--accent3);
+      box-shadow: var(--shadow);
+    }
+    .task-main { display: flex; flex-direction: column; }
+    .task-main div:first-child { font-weight: 800; }
+    .task-main div:last-child { font-size: 12px; color: var(--muted); }
+
+    .task-actions { display: flex; gap: 8px; }
+    .action {
+      border: none; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-weight: 700;
+    }
+    .done { background: var(--good); color: #043; }
+    .delete { background: var(--danger); color: white; }
+    .edit { background: var(--accent2); }
+
+    footer {
+      text-align: center;
+      margin-top: 30px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>🌿 angutodolist</h1>
+      <p>Organize tasks in a calm, green aesthetic</p>
+    </header>
+
+    <section class="card">
+      <h2>To‑do list with reminders</h2>
+      <form class="task-form" id="taskForm">
+        <input type="text" id="taskTitle" placeholder="Task name" required />
+        <select id="taskCategory">
+          <option value="Work">Work</option>
+          <option value="Study">Study</option>
+          <option value="Personal">Personal</option>
+        </select>
+        <select id="taskPriority">
+          <option value="Low">Low</option>
+          <option value="Medium" selected>Medium</option>
+          <option value="High">High</option>
+        </select>
+        <input type="date" id="taskDue" />
+        <button type="submit">Add</button>
+      </form>
+      <div class="task-list" id="taskList"></div>
+    </section>
+
+    <footer>
+      Made with 🌿 by angutodolist
+    </footer>
+  </div>
+
+  <script>
+    const state = {
+      tasks: JSON.parse(localStorage.getItem('angutodolist_tasks') || '[]')
+    };
+    const el = {
+      form: document.getElementById('taskForm'),
+      title: document.getElementById('taskTitle'),
+      cat: document.getElementById('taskCategory'),
+      pri: document.getElementById('taskPriority'),
+      due: document.getElementById('taskDue'),
+      list: document.getElementById('taskList')
+    };
+
+    function save() {
+      localStorage.setItem('angutodolist_tasks', JSON.stringify(state.tasks));
+      renderTasks();
+    }
+
+    el.form.addEventListener('submit', e => {
+      e.preventDefault();
+      const task = {
+        id: crypto.randomUUID(),
+        title: el.title.value.trim(),
+        category: el.cat.value,
+        priority: el.pri.value,
+        due: el.due.value || null,
+        done: false
+      };
+      state.tasks.push(task);
+      el.title.value = '';
+      el.due.value = '';
+      save();
+      scheduleReminder(task);
+    });
+
+    function renderTasks() {
+      el.list.innerHTML = '';
+      state.tasks.forEach(t => {
+        const div = document.createElement('div');
+        div.className = 'task';
+        div.innerHTML = `
+          <div class="task-main">
+            <div>${t.title}</div>
+            <div>${t.category} • ${t.priority}${t.due ? ' • due ' + t.due : ''}${t.done ? ' • completed' : ''}</div>
+          </div>
+          <div class="task-actions">
+            <button class="action edit">Edit</button>
+            <button class="action done">${t.done ? 'Undo' : 'Done'}</button>
+            <button class="action delete">Delete</button>
+          </div>
+        `;
+        div.querySelector('.edit').onclick = () => {
+          const newTitle = prompt('Edit task title:', t.title);
+          if (newTitle) t.title = newTitle;
+          save();
+        };
+        div.querySelector('.done').onclick = () => {
+          t.done = !t.done;
+          save();
+        };
+        div.querySelector('.delete').onclick = () => {
+          state.tasks = state.tasks.filter(x => x.id !== t.id);
+          save();
+        };
+        el.list.appendChild(div);
+      });
+    }
+
+    // Reminder system
+    function scheduleReminder(task) {
+      if (!task.due) return;
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().catch(()=>{});
+      }
+      if (!window._reminderTimer) {
+        window._reminderTimer = setInterval(runReminders, 60 * 1000);
+      }
+      runReminders();
+    }
+
+    function runReminders() {
+      const now = new Date();
+      const soon = new Date(now.getTime() + 60 * 60 * 1000); // next hour
+      state.tasks.forEach(t => {
+        if (t.done || !t.due) return;
+        const due = new Date(t.due + 'T09:00:00'); // default 9AM
+        if (due >= now && due <= soon) {
+          notify(`Reminder: ${t.title}`, `${t.category} • Due ${t.due}`, t.priority);
+        }
+      });
+    }
+
+    function notify(title, body, priority) {
+      const tone = priority === 'High' ? '🔔' : priority === 'Medium' ? '✨' : '🌼';
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(`${tone} ${title}`, { body });
+      } else {
+        alert(`${tone} ${title}\n${body}`);
+      }
+    }
+
+    renderTasks();
+  </script>
+</body>
+</html>
+
+
+
